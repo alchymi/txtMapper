@@ -62,7 +62,7 @@ function createWebm({ width, height, fps, frameCount }) {
       }
       const relative = timestamp - clusterTime;
       if (!Number.isInteger(relative) || relative < 0 || relative > 32767) {
-        throw new Error('Horodatage WebM invalide.');
+        throw new Error('Invalid WebM timestamp.');
       }
       const blockHeader = Uint8Array.of(0x81, relative >> 8, relative & 255, keyFrame ? 0x80 : 0);
       const data = new Uint8Array(chunk.byteLength);
@@ -71,7 +71,7 @@ function createWebm({ width, height, fps, frameCount }) {
       samples++;
     },
     finish() {
-      if (samples !== frameCount) throw new Error('Le nombre d’images encodées est incomplet.');
+      if (samples !== frameCount) throw new Error('Some video frames could not be encoded.');
       closeCluster();
       const segment = element(0x18538067, info, tracks, ...clusters, element(0x1C53BB6B, ...cues));
       return new Blob([header, segment], { type: 'video/webm' });

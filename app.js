@@ -22,7 +22,7 @@ const fonts = {
   'Courier New': '"Courier New", monospace',
   Système: 'system-ui, sans-serif'
 };
-const sides = { left: 'Gauche', right: 'Droite', top: 'Haut', bottom: 'Bas', cycle: 'Alternés' };
+const sides = { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom', cycle: 'Alternating' };
 const easing = {
   linear: t => t,
   smooth: t => t * t * (3 - 2 * t),
@@ -30,12 +30,12 @@ const easing = {
   sine: t => (1 - Math.cos(Math.PI * t)) / 2,
   back: t => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2
 };
-const curves = { linear: 'Linéaire', smooth: 'Doux', cubic: 'Cubique', sine: 'Sinusoïdal', back: 'Rebond léger' };
+const curves = { linear: 'Linear', smooth: 'Smooth', cubic: 'Cubic', sine: 'Sine', back: 'Slight overshoot' };
 const standardEffects = {
-  slide: 'Glissement', fade: 'Fondu', zoom: 'Zoom', rotate: 'Rotation', wave: 'Vague',
-  wipe: 'Révélation par masque', shutters: 'Volets décalés', stretch: 'Étirement élastique',
-  echo: 'Traînée typographique', neon: 'Halo néon', rgb: 'Décalage chromatique',
-  construction: 'Construction typographique'
+  slide: 'Slide', fade: 'Fade', zoom: 'Zoom', rotate: 'Rotation', wave: 'Wave',
+  wipe: 'Mask reveal', shutters: 'Staggered shutters', stretch: 'Elastic stretch',
+  echo: 'Text trail', neon: 'Neon glow', rgb: 'Chromatic shift',
+  construction: 'Typographic composition'
 };
 const motionDesignEffects = { ...motionCompositionEffects, ...motionGraphicEffects };
 const motionDesignLabels = Object.fromEntries(
@@ -43,32 +43,32 @@ const motionDesignLabels = Object.fromEntries(
 );
 const effects = { ...standardEffects, ...motionDesignLabels };
 const constructionVariants = {
-  editorial: 'Affiche éditoriale',
-  diagonal: 'Diagonale',
-  modular: 'Grille moderniste',
-  orbit: 'Orbite',
-  monogram: 'Monogramme',
-  airport: 'Tableau à palettes'
+  editorial: 'Editorial poster',
+  diagonal: 'Diagonal',
+  modular: 'Modernist grid',
+  orbit: 'Orbit',
+  monogram: 'Monogram',
+  airport: 'Split-flap display'
 };
 const fields = {
-  size: ['Taille (px)', 150, [12, 440, 1]],
-  color: ['Couleur du texte', '#c9f785'],
-  background: ['Fond', '#000000'],
-  entry: ['Entrée', 'left', sides],
-  exit: ['Sortie', 'right', sides],
-  effect: ['Effet', 'slide', effects],
-  constructionVariant: ['Variante', 'editorial', constructionVariants],
-  intensity: ['Intensité (%)', 100, [0, 100, 1]],
-  direction: ['Défilement central', 'right', { right: 'Vers la droite', left: 'Vers la gauche', top: 'Vers le haut', bottom: 'Vers le bas', fixed: 'Immobile' }],
-  enterCurve: ['Easing d’entrée', 'smooth', curves],
-  exitCurve: ['Easing de sortie', 'smooth', curves],
-  enterTime: ['Entrée (s)', 1, [.1, 20, .1]],
-  centerTime: ['Au centre (s)', 2.4, [0, 60, .1]],
-  exitTime: ['Sortie (s)', 1, [.1, 20, .1]],
-  travel: ['Course centrale (%)', 24, [0, 90, 1]]
+  size: ['Size (px)', 150, [12, 440, 1]],
+  color: ['Text color', '#c9f785'],
+  background: ['Background', '#000000'],
+  entry: ['Entry', 'left', sides],
+  exit: ['Exit', 'right', sides],
+  effect: ['Effect', 'slide', effects],
+  constructionVariant: ['Variant', 'editorial', constructionVariants],
+  intensity: ['Intensity (%)', 100, [0, 100, 1]],
+  direction: ['Center movement', 'right', { right: 'Rightward', left: 'Leftward', top: 'Upward', bottom: 'Downward', fixed: 'Still' }],
+  enterCurve: ['Entry easing', 'smooth', curves],
+  exitCurve: ['Exit easing', 'smooth', curves],
+  enterTime: ['Entry (s)', 1, [.1, 20, .1]],
+  centerTime: ['Center (s)', 2.4, [0, 60, .1]],
+  exitTime: ['Exit (s)', 1, [.1, 20, .1]],
+  travel: ['Center travel (%)', 24, [0, 90, 1]]
 };
 const defaults = () => ({
-  version: 1, lines: 'TXT MAPPER\nLA LUMIÈRE EN MOUVEMENT\nÀ VOUS DE JOUER',
+  version: 1, lines: 'TXT MAPPER\nLIGHT IN MOTION\nYOUR TURN',
   font: 'Arial Black',
   videoFps: 60,
   columns: defaultSlices, rows: defaultSlices,
@@ -81,7 +81,7 @@ const sliceCount = value => Number.isFinite(value)
   ? clamp(Math.round(value), 1, maxSlices) : defaultSlices;
 function normalize(raw) {
   if (!raw || raw.version !== 1 || typeof raw.lines !== 'string') {
-    throw new Error('Le fichier ne contient pas une configuration TxtMapper valide.');
+    throw new Error('The file does not contain a valid TxtMapper configuration.');
   }
   const config = defaults();
   config.lines = raw.lines;
@@ -140,7 +140,7 @@ const fontKey = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').t
 function filterFonts() {
   const query = fontKey(fontSearch.value.trim());
   const groups = [
-    ['Polices système', Object.keys(fonts)],
+    ['System fonts', Object.keys(fonts)],
     ['Google Fonts', googleNames]
   ];
   const options = [];
@@ -148,7 +148,11 @@ function filterFonts() {
     const group = document.createElement('optgroup');
     group.label = label;
     for (const name of families) {
-      if (name === config.font || fontKey(name).includes(query)) group.append(new Option(name, name));
+      // Keep the legacy font key in saved configurations.
+      const title = name === 'Système' ? 'System default' : name;
+      if (name === config.font || fontKey(title).includes(query) || (title !== name && fontKey(name).includes(query))) {
+        group.append(new Option(title, name));
+      }
     }
     if (group.childElementCount) options.push(group);
   }
@@ -193,15 +197,15 @@ async function prepareFont() {
     reportFont('');
     return;
   }
-  reportFont('Chargement de ' + family + '…');
+  reportFont('Loading ' + family + '…');
   try {
     await loadFontSheet(family);
     if (request !== fontRequest) return;
     const faces = await document.fonts.load(canvasFont(family, config.size), config.lines || 'A');
-    if (!faces.length) throw new Error('Police indisponible');
+    if (!faces.length) throw new Error('Font unavailable');
     if (request === fontRequest) reportFont('');
   } catch {
-    if (request === fontRequest) reportFont('Police Google indisponible. Affichage avec une police de secours.');
+    if (request === fontRequest) reportFont('Google Font unavailable. Showing a fallback font.');
   } finally {
     if (request === fontRequest) {
       fontLoading = false;
@@ -271,7 +275,7 @@ for (const [index, [key, [caption, , options]]] of Object.entries(fields).entrie
   control.id = key;
   if (control instanceof HTMLSelectElement) {
     if (key === 'effect') {
-      for (const [groupName, groupOptions] of [['Motion design', motionDesignLabels], ['Effets classiques', standardEffects]]) {
+      for (const [groupName, groupOptions] of [['Motion design', motionDesignLabels], ['Classic effects', standardEffects]]) {
         const group = document.createElement('optgroup');
         group.label = groupName;
         for (const [value, title] of Object.entries(groupOptions)) group.append(new Option(title, value));
@@ -708,7 +712,7 @@ function paint(settings, sequence, time) {
 
 function createRenderer() {
   const gl = projection.getContext('webgl', { alpha: false, antialias: true });
-  if (!gl) throw new Error('Activez WebGL dans le navigateur pour afficher la projection.');
+  if (!gl) throw new Error('Enable WebGL in your browser to show the projection.');
   const program = gl.createProgram();
   const shaders = [
     [gl.VERTEX_SHADER, 'attribute vec2 point; attribute vec2 uv; varying vec2 tex; void main(){ tex=uv; gl_Position=vec4(point.x*2.0-1.0,1.0-point.y*2.0,0.0,1.0); }'],
@@ -718,11 +722,11 @@ function createRenderer() {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, code);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error('Impossible de préparer le rendu WebGL.');
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error('Could not initialize WebGL rendering.');
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('Impossible de préparer le rendu WebGL.');
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('Could not initialize WebGL rendering.');
   gl.useProgram(program);
   const bindAttribute = (name, data, usage) => {
     const buffer = gl.createBuffer();
@@ -789,7 +793,7 @@ projection.addEventListener('webglcontextlost', event => {
     recording.failed = true;
     stopRecording();
   }
-  status('Le rendu WebGL a été interrompu.');
+  status('WebGL rendering was interrupted.');
 });
 projection.addEventListener('webglcontextrestored', () => {
   try {
@@ -836,7 +840,7 @@ function toggleGrid(visible = overlay.hidden, focus = true) {
   if (!visible && document.activeElement === overlay) byId('stage').focus();
   overlay.hidden = !visible;
   byId('grid').setAttribute('aria-pressed', String(visible));
-  byId('grid').textContent = visible ? 'Masquer la grille' : 'Modifier la grille';
+  byId('grid').textContent = visible ? 'Hide grid' : 'Edit grid';
   if (visible && focus) overlay.focus();
   showGrid();
 }
@@ -890,7 +894,7 @@ overlay.addEventListener('keydown', event => {
 });
 
 function updatePlayback() {
-  byId('play').textContent = playing ? 'Pause' : 'Lire';
+  byId('play').textContent = playing ? 'Pause' : 'Play';
 }
 function togglePlayback() {
   playing = !playing;
@@ -933,7 +937,7 @@ new ResizeObserver(() => {
 function togglePanel() {
   settingsPanel.hidden = !settingsPanel.hidden;
   studio.classList.toggle('controls-hidden', settingsPanel.hidden);
-  byId('panel').textContent = settingsPanel.hidden ? 'Afficher les réglages' : 'Masquer les réglages';
+  byId('panel').textContent = settingsPanel.hidden ? 'Show settings' : 'Hide settings';
   byId('panel').setAttribute('aria-expanded', String(!settingsPanel.hidden));
   if (settingsPanel.hidden && document.fullscreenElement === studio) {
     (overlay.hidden ? byId('stage') : overlay).focus();
@@ -962,11 +966,11 @@ async function fullscreen() {
       (overlay.hidden || studio.classList.contains('overlays-hidden') ? byId('stage') : overlay).focus();
     }
   } catch {
-    status('Le navigateur n’a pas pu activer le plein écran.');
+    status('The browser could not enter full screen.');
   }
 }
 document.addEventListener('fullscreenchange', () => {
-  byId('fullscreen').textContent = document.fullscreenElement === studio ? 'Quitter le plein écran' : 'Plein écran';
+  byId('fullscreen').textContent = document.fullscreenElement === studio ? 'Exit full screen' : 'Full screen';
 });
 byId('play').onclick = togglePlayback;
 byId('restart').onclick = () => { elapsed = 0; };
@@ -1017,9 +1021,9 @@ byId('file').onchange = async event => {
     syncControls();
     showGrid();
     persist();
-    status('Configuration importée.');
+    status('Configuration imported.');
   } catch (error) {
-    status(error instanceof SyntaxError ? 'Ce fichier JSON est illisible.' : error.message);
+    status(error instanceof SyntaxError ? 'Could not read this JSON file.' : error.message);
   }
 };
 
@@ -1037,7 +1041,7 @@ function finishExport() {
   recording = null;
   lastTime = -1;
   recordButton.disabled = false;
-  recordButton.textContent = 'Exporter la séquence en vidéo';
+  recordButton.textContent = 'Export sequence as video';
 }
 const yieldToBrowser = () => new Promise(resolve => setTimeout(resolve, 0));
 async function exportFixedRate(job, encoderConfig) {
@@ -1053,7 +1057,7 @@ async function exportFixedRate(job, encoderConfig) {
   });
   function checkExport() {
     if (failure) throw failure;
-    if (job.failed || !render) throw new Error('Le rendu WebGL a été interrompu.');
+    if (job.failed || !render) throw new Error('WebGL rendering was interrupted.');
   }
   try {
     encoder.configure(encoderConfig);
@@ -1075,7 +1079,7 @@ async function exportFixedRate(job, encoderConfig) {
       }
       const progress = Math.floor((index + 1) * 100 / frameCount);
       if (progress !== previousProgress) {
-        status('Export vidéo · ' + fps + ' i/s · ' + progress + ' %');
+        status('Exporting video · ' + fps + ' fps · ' + progress + '%');
         previousProgress = progress;
       }
       if (index % 4 === 3) await yieldToBrowser();
@@ -1083,7 +1087,7 @@ async function exportFixedRate(job, encoderConfig) {
     await encoder.flush();
     checkExport();
     download(muxer.finish(), 'txtmapper.webm');
-    status('Vidéo exportée · ' + fps + ' i/s.');
+    status('Video exported at ' + fps + ' fps.');
   } finally {
     if (encoder.state !== 'closed') encoder.close();
   }
@@ -1091,15 +1095,15 @@ async function exportFixedRate(job, encoderConfig) {
 recordButton.onclick = async () => {
   if (recording) return;
   if (!render) {
-    status('L’export vidéo est indisponible dans ce navigateur.');
+    status('Video export is unavailable in this browser.');
     return;
   }
   if (!lines.length) {
-    status('Ajoutez au moins un texte avant d’enregistrer.');
+    status('Add at least one line of text before exporting.');
     return;
   }
   if (fontLoading) {
-    status('Patientez pendant le chargement de la police.');
+    status('Please wait for the font to load.');
     return;
   }
   const settings = structuredClone(config);
@@ -1110,8 +1114,8 @@ recordButton.onclick = async () => {
   };
   recording = job;
   recordButton.disabled = true;
-  recordButton.textContent = 'Export vidéo en cours…';
-  status('Préparation de l’export vidéo…');
+  recordButton.textContent = 'Exporting video…';
+  status('Preparing video export…');
   try {
     const encoderConfig = {
       codec: 'vp8', width, height, framerate: job.fps,
@@ -1119,19 +1123,19 @@ recordButton.onclick = async () => {
     };
     const support = window.VideoEncoder && window.VideoFrame
       ? await VideoEncoder.isConfigSupported(encoderConfig).catch(() => null) : null;
-    if (job.failed || !render) throw new Error('Le rendu WebGL a été interrompu.');
+    if (job.failed || !render) throw new Error('WebGL rendering was interrupted.');
     if (support?.supported) {
       await exportFixedRate(job, support.config);
       finishExport();
     } else {
       if (!projection.captureStream || !window.MediaRecorder) {
-        throw new Error('L’export vidéo est indisponible dans ce navigateur.');
+        throw new Error('Video export is unavailable in this browser.');
       }
       startLiveExport(job);
     }
   } catch (error) {
     finishExport();
-    status(job.failed ? 'Le rendu WebGL a été interrompu.' : 'Export vidéo impossible. ' + error.message);
+    status(job.failed ? 'WebGL rendering was interrupted.' : 'Video export failed. ' + error.message);
   }
 };
 function startLiveExport(job) {
@@ -1149,22 +1153,22 @@ function startLiveExport(job) {
     };
     recorder.onerror = () => {
       job.failed = true;
-      status('L’enregistrement vidéo a échoué.');
+      status('Video recording failed.');
     };
     recorder.onstop = () => {
       stream.getTracks().forEach(track => track.stop());
       finishExport();
       if (job.failed) return;
       if (!chunks.length) {
-        status('L’enregistrement est vide.');
+        status('The recording is empty.');
         return;
       }
       const type = recorder.mimeType || chunks[0].type || 'video/webm';
       download(new Blob(chunks, { type }), 'txtmapper.' + (type.includes('mp4') ? 'mp4' : 'webm'));
-      status('Vidéo exportée en temps réel. La cadence peut varier.');
+      status('Video exported in real time. The frame rate may vary.');
     };
     recorder.start(1000);
-    status('Export en temps réel · jusqu’à ' + job.fps + ' i/s.');
+    status('Real-time export at up to ' + job.fps + ' fps.');
   } catch (error) {
     stream?.getTracks().forEach(track => track.stop());
     throw error;
@@ -1175,7 +1179,7 @@ document.addEventListener('visibilitychange', () => {
   recording.lastTick = undefined;
   if (document.hidden && recording.recorder.state === 'recording') {
     recording.recorder.pause();
-    status('Export en pause. Revenez dans cet onglet pour reprendre.');
+    status('Export paused. Return to this tab to resume.');
   } else if (!document.hidden && recording.recorder.state === 'paused') {
     recording.currentIndex = -1;
     recording.recorder.resume();
@@ -1185,7 +1189,7 @@ document.addEventListener('visibilitychange', () => {
 function renderFrame(settings, sequence, time) {
   const index = paint(settings, sequence, time);
   render(settings);
-  const label = index < 0 ? 'Aucun texte' : 'Texte ' + (index + 1) + ' / ' + sequence.length;
+  const label = index < 0 ? 'No text' : 'Text ' + (index + 1) + ' / ' + sequence.length;
   if (byId('position').textContent !== label) byId('position').textContent = label;
   return index;
 }
@@ -1203,7 +1207,7 @@ function recordLiveFrame(job, now) {
   const index = renderFrame(job.settings, job.sequence, time);
   if (index !== job.currentIndex) {
     job.currentIndex = index;
-    status('Export en temps réel · Texte ' + (index + 1) + ' / ' + job.sequence.length);
+    status('Real-time export · Text ' + (index + 1) + ' / ' + job.sequence.length);
   }
 }
 let lastTime = -1;

@@ -1,75 +1,75 @@
 # TxtMapper
 
-TxtMapper anime des textes et les déforme pour les caler sur une surface de projection. L’aperçu et l’export vidéo utilisent le même rendu en 1920 × 1080. L’interface est en français.
+TxtMapper is a browser-based tool for animated typography and projection mapping. Animate a sequence of text lines, warp the image to fit your projection surface, and export the result as a video. The preview and export share the same 1920 × 1080 rendering pipeline.
 
-## Démarrage
+## Getting started
 
 ```sh
 git clone https://github.com/alchymi/txtMapper.git
 cd txtMapper
 ```
 
-Ouvrez [`index.html`](index.html) dans un navigateur récent avec WebGL activé. L’application fonctionne directement depuis les fichiers, sans installation ni compilation. Chrome a servi aux vérifications du rendu et de l’export vidéo.
+Open [`index.html`](index.html) in a recent browser with WebGL enabled. TxtMapper runs directly from the project files. Rendering and video export have been verified in Chrome.
 
-1. Saisissez un texte par ligne dans **Textes**. Les lignes vides sont ignorées et l’aperçu lit la séquence en boucle.
-2. Choisissez la police, la taille et les couleurs. Les polices système sont disponibles hors ligne. Les polices Google sont chargées à la demande quand une connexion est disponible.
-3. Dans **Animation**, réglez les côtés d’entrée et de sortie, les courbes d’accélération et la durée de chaque phase. **Défilement central** et **Course centrale** règlent la direction et l’amplitude du mouvement au centre.
-4. Activez **Plein écran** et ouvrez la grille pour caler le rendu sur la surface. Faites glisser le titre **Réglages** pour déplacer le panneau.
+1. Enter one text item per line in **Text**. The preview skips blank lines and loops through the sequence.
+2. Choose a font, size, and colors. System fonts work offline. Google Fonts load on demand when an internet connection is available.
+3. Under **Animation**, adjust the entry and exit sides, easing, and duration of each phase. Use **Center movement** and **Center travel** to control the direction and distance of the motion at the center.
+4. Select **Full screen** and open the grid to align the image with your projection surface. Drag the **Settings** header to move the panel.
 
-![Aperçu de TxtMapper et panneau de réglages](docs/screenshots/studio.png)
+![TxtMapper preview with the settings panel open](docs/screenshots/studio.png)
 
-## Calage de la projection
+## Calibrating the projection
 
-Dans **Déformation**, choisissez de 1 à 24 subdivisions par axe. La grille démarre à 4 × 4. Activez **Modifier la grille** et déplacez les points, y compris ceux du bord. Les nouvelles subdivisions reprennent le calage existant par interpolation. Une grille moins dense peut perdre une partie des corrections locales. **Réinitialiser** remet les points en place et conserve le nombre de subdivisions.
+Under **Warp**, choose 1 to 24 subdivisions per axis. The default grid is 4 × 4. Select **Edit grid** and drag the control points, including those along the edges. Changing the subdivision count interpolates the existing calibration. Reducing the grid density can discard some local adjustments. **Reset** returns the points to their regular positions and keeps the subdivision count.
 
-| Raccourci | Action |
+| Shortcut | Action |
 | --- | --- |
-| **F** | Active ou quitte le plein écran. |
-| **Espace** | Met en pause ou relance la lecture. |
-| **G** | Affiche ou masque la grille. |
-| **H** | Affiche ou masque le panneau de réglages. |
-| **O** | Masque la grille, le panneau et la barre de commandes. Une seconde pression restaure leur état. |
-| **Page précédente / suivante** | Sélectionne un point lorsque la grille a le focus. |
-| **Flèches** | Déplace le point sélectionné. Maintenez **Maj** pour un pas plus grand. |
+| **F** | Enter or exit full screen. |
+| **Space** | Pause or resume playback. |
+| **G** | Show or hide the grid. |
+| **H** | Show or hide the settings panel. |
+| **O** | Hide the grid, panel, and toolbar. Press again to restore their previous state. |
+| **Page Up / Page Down** | Select a control point when the grid has focus. |
+| **Arrow keys** | Move the selected point. Hold **Shift** for larger steps. |
 
-![Grille de calibration superposée à la projection](docs/screenshots/calibration.png)
+![Calibration grid overlaid on the projection in TxtMapper](docs/screenshots/calibration.png)
 
-## Effets
+## Effects
 
-Le menu **Animation → Effet** regroupe les effets de motion design et les effets classiques. **Construction typographique** ouvre un choix de variantes, de l’**Affiche éditoriale** au **Tableau à palettes**. Le groupe **Motion design** propose notamment **Éclats de lettres**, **Presse oblique**, **Contreforme** et **Prisme plié**. Ajustez **Intensité** pour moduler l’effet, puis utilisez **Repartir du début** pour revoir l’entrée.
+Under **Animation → Effect**, select **Typographic composition** and use **Variant** to choose a layout, from **Editorial poster** to **Split-flap display**. The **Motion design** group includes **Letter fragments**, **Diagonal press**, **Counterform**, and **Folded prism**. Use **Intensity** to adjust the effect and **Restart** to replay its entrance.
 
-[Voir la galerie des 27 animations](docs/animations.md).
+[Browse all 27 animations](docs/animations.md).
 
-![Composition typographique animée dans TxtMapper](docs/screenshots/motion-design.png)
+![An animated typographic composition in TxtMapper](docs/screenshots/motion-design.png)
 
-## Sauvegarde et export
+## Saving and exporting
 
-- **JSON** — Dans **Fichiers**, exportez un fichier `txtmapper.json` pour transmettre les textes, leurs réglages, la grille et la cadence vidéo. **Importer JSON** recharge ces paramètres. Le navigateur conserve aussi les réglages localement quand son stockage est disponible.
-- **Vidéo** — Sélectionnez **60 i/s** ou **30 i/s**, puis lancez **Exporter la séquence en vidéo**. Le téléchargement démarre après la dernière ligne. La vidéo comprend la déformation, sans grille ni commandes. Avec WebCodecs et VP8, l’encodage produit un WebM à cadence fixe. Le mode de secours utilise la capture en temps réel et la cadence peut varier selon le navigateur.
-- **Compatibilité JSON** — Le format actuel est en version 1. Les champs absents retrouvent leur valeur par défaut. Les points sont des couples `[x, y]` normalisés entre 0 et 1, rangés de gauche à droite puis de haut en bas. Une grille de `columns × rows` cellules comporte `(columns + 1) × (rows + 1)` points. Si les points importés sont invalides, TxtMapper utilise une grille régulière.
+- **JSON** — In **Files**, use **Export JSON** to save `txtmapper.json` with the text, animation settings, warp grid, and video frame rate. **Import JSON** loads these settings. The browser also remembers them locally when storage is available.
+- **Video** — Choose **60 fps** or **30 fps** and select **Export sequence as video**. The download starts after the last text item. The video records the warped projection canvas. WebCodecs encodes VP8 frames for the fixed-frame-rate WebM file. The real-time fallback uses browser capture, so its frame rate can vary.
+- **JSON compatibility** — The current format is version 1. Missing fields use their defaults. Points are `[x, y]` pairs normalized to the 0–1 range and ordered left to right, then top to bottom. A grid with `columns × rows` cells contains `(columns + 1) × (rows + 1)` control points. Invalid point arrays are replaced with a regular grid.
 
-## Reprendre le développement
+## Development
 
-| Fichier | Rôle |
+| File | Role |
 | --- | --- |
-| [`index.html`](index.html) et [`style.css`](style.css) | Structure et style de l’interface, ordre de chargement des scripts. |
-| [`app.js`](app.js) | État, validation JSON, interface, animation, grille WebGL et pilotage de l’enregistrement. |
-| [`motion-composition.js`](motion-composition.js) | Effets de composition pour mots et lettres. |
-| [`motion-graphic.js`](motion-graphic.js) | Effets de découpe, de pliage et de cadrage. |
-| [`webm.js`](webm.js) | Assemble les images VP8 encodées en un fichier WebM. |
-| [`google-fonts.js`](google-fonts.js) | Catalogue des familles Google Fonts utilisé par le sélecteur. |
+| [`index.html`](index.html) and [`style.css`](style.css) | Interface structure and styles, and script load order. |
+| [`app.js`](app.js) | State, JSON validation, controls, animation, WebGL grid, and export workflow. |
+| [`motion-composition.js`](motion-composition.js) | Word and letter composition effects. |
+| [`motion-graphic.js`](motion-graphic.js) | Cutout, folding, and framing effects. |
+| [`webm.js`](webm.js) | Packages encoded VP8 frames into a WebM file. |
+| [`google-fonts.js`](google-fonts.js) | Google Fonts family catalog for the font picker. |
 
-`paint(settings, sequence, time)` dessine une image sur un canvas 2D. Le moteur WebGL initialisé par `createRenderer()` projette ensuite cette image sur un maillage triangulé. `renderFrame()` relie ces étapes et sert à l’aperçu comme à l’export. La grille de réglage est dessinée sur un canvas distinct.
+`paint(settings, sequence, time)` draws a frame on a 2D canvas. The WebGL renderer initialized by `createRenderer()` maps that frame onto a triangular mesh. `renderFrame()` connects these steps for both preview and export. The calibration grid uses a separate canvas.
 
-Pour ajouter un effet de motion design, ajoutez une entrée `{ label, draw }` avec un identifiant stable dans `motionCompositionEffects` ou `motionGraphicEffects`. Le menu et la validation JSON récupèrent automatiquement ces entrées. La fonction `draw(ink, settings, message, frame, strength)` reçoit un contexte 2D local au texte, la phase en cours et une intensité de 0 à 1. Basez le mouvement sur `frame.phase` et `frame.visibility` pour retrouver le même résultat à un instant donné dans l’aperçu et la vidéo.
+To add a motion design effect, register a `{ label, draw }` entry with a stable ID in `motionCompositionEffects` or `motionGraphicEffects`. The effect menu and JSON validation pick up new entries automatically. The `draw(ink, settings, message, frame, strength)` function receives a 2D context with the origin at the text center, frame timing and visibility, and an intensity from 0 to 1. Base the animation on `frame.phase` and `frame.visibility` so preview and export produce the same result at a given point in the animation.
 
-### Vérifier une modification
+### Checking a change
 
-1. Ouvrez l’application, saisissez quelques lignes accentuées et testez l’effet pendant l’entrée, au centre et à la sortie. Modifiez aussi l’intensité.
-2. Déplacez plusieurs points de la grille, y compris près du bord. Exportez puis réimportez le JSON et vérifiez qu’il reproduit les réglages.
-3. Exportez une courte séquence à 30 puis à 60 i/s. Ouvrez les vidéos et vérifiez le format 1920 × 1080, l’ordre des textes et la déformation.
+1. Open the app, enter a few lines with accented characters, and test the effect on entry, at the center, and on exit. Check more than one intensity.
+2. Move several grid points, including points near the edge. Export and reimport the JSON, then confirm the settings and calibration match.
+3. Export a short sequence at both 30 and 60 fps. Play the files and check the 1920 × 1080 resolution, text order, and warp.
 
-Avec Node.js, vous pouvez vérifier la syntaxe des scripts avant l’essai dans le navigateur.
+If Node.js is available, check the syntax before testing in a browser.
 
 ```sh
 node --check app.js

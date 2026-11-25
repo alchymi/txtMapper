@@ -13,7 +13,7 @@ function compositionProgress(visibility, delay) {
 
 const motionCompositionEffects = {
   wordCascade: {
-    label: 'Cascade de mots',
+    label: 'Word cascade',
     draw(ink, settings, message, frame, strength) {
       const { visibility, maxWidth, phase, exiting } = frame;
       const lines = compositionLines(message, 5);
@@ -43,7 +43,7 @@ const motionCompositionEffects = {
   },
 
   monumental: {
-    label: 'Impact monumental',
+    label: 'Monumental impact',
     draw(ink, settings, message, frame, strength) {
       const { visibility, phase, maxWidth } = frame;
       const progress = compositionProgress(visibility, .02);
@@ -74,7 +74,7 @@ const motionCompositionEffects = {
   },
 
   glyphBurst: {
-    label: 'Éclats de lettres',
+    label: 'Letter fragments',
     draw(ink, settings, message, frame, strength) {
       const { visibility, index, maxWidth, exiting } = frame;
       const settle = compositionProgress(visibility, .53);
@@ -115,7 +115,7 @@ const motionCompositionEffects = {
   },
 
   slantedRibbon: {
-    label: 'Presse oblique',
+    label: 'Diagonal press',
     draw(ink, settings, message, frame, strength) {
       const { visibility, phase, maxWidth } = frame;
       const progress = compositionProgress(visibility, .04);
@@ -141,7 +141,7 @@ const motionCompositionEffects = {
   },
 
   wordScore: {
-    label: 'Partition cinétique',
+    label: 'Kinetic score',
     draw(ink, settings, message, frame, strength) {
       const { visibility, phase, maxWidth } = frame;
       const words = compositionLines(message, 4);

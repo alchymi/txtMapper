@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,40 +13,40 @@
 </head>
 <body>
 <div id="studio">
-  <main id="stage" tabindex="-1" aria-label="Aperçu de projection">
-    <canvas id="projection" width="1920" height="1080" aria-label="Sortie de projection"></canvas>
-    <canvas id="overlay" hidden tabindex="0" aria-label="Grille de déformation. Cliquer sur un point, puis utiliser les flèches pour le déplacer."></canvas>
+  <main id="stage" tabindex="-1" aria-label="Projection preview">
+    <canvas id="projection" width="1920" height="1080" aria-label="Projection output"></canvas>
+    <canvas id="overlay" hidden tabindex="0" aria-label="Warp grid. Click a point, then use the arrow keys to move it."></canvas>
   </main>
   <header id="toolbar">
     <div class="brand"><span class="mark" aria-hidden="true">T</span><h1>TxtMapper</h1><output id="position"></output></div>
     <div class="actions">
       <button id="play">Pause</button>
-      <button id="restart">Repartir du début</button>
-      <button id="panel" aria-controls="controls" aria-expanded="true">Masquer les réglages</button>
-      <button id="fullscreen" class="primary">Plein écran</button>
+      <button id="restart">Restart</button>
+      <button id="panel" aria-controls="controls" aria-expanded="true">Hide settings</button>
+      <button id="fullscreen" class="primary">Full screen</button>
     </div>
     <p id="status" role="status"></p>
   </header>
-    <aside id="controls" aria-label="Réglages">
-      <div id="panel-head" title="Faire glisser pour déplacer les réglages">
-        <h2>Réglages</h2><span aria-hidden="true">⠿</span>
+    <aside id="controls" aria-label="Settings">
+      <div id="panel-head" title="Drag to move the settings panel">
+        <h2>Settings</h2><span aria-hidden="true">⠿</span>
       </div>
       <section>
-        <h2>Déformation</h2>
+        <h2>Warp</h2>
         <div class="fields">
-          <label>Colonnes<input id="columns" type="number" step="1"></label>
-          <label>Rangées<input id="rows" type="number" step="1"></label>
+          <label>Columns<input id="columns" type="number" step="1"></label>
+          <label>Rows<input id="rows" type="number" step="1"></label>
         </div>
-        <div class="actions grid-actions"><button id="grid" aria-pressed="false">Modifier la grille</button><button id="reset">Réinitialiser</button></div>
-        <p class="hint">Glissez les points pour caler la projection. G bascule la grille, H les réglages, O tous les éléments d’interface.</p>
+        <div class="actions grid-actions"><button id="grid" aria-pressed="false">Edit grid</button><button id="reset">Reset</button></div>
+        <p class="hint">Drag grid points to align the projection. Press G to toggle the grid, H for settings, or O for all overlays.</p>
       </section>
       <section>
-        <h2>Textes</h2>
-        <label for="lines">Un texte par ligne</label>
+        <h2>Text</h2>
+        <label for="lines">One phrase per line</label>
         <textarea id="lines" rows="4" spellcheck="false"></textarea>
         <div class="font-picker">
-          <label>Rechercher une police<input id="font-search" type="search" placeholder="Ex. Jakarta" autocomplete="off"></label>
-          <label>Police<select id="font"></select></label>
+          <label>Find a font<input id="font-search" type="search" placeholder="e.g. Jakarta" autocomplete="off"></label>
+          <label>Font<select id="font"></select></label>
           <p id="font-status" class="hint" role="status" hidden></p>
         </div>
         <div id="appearance" class="fields"></div>
@@ -56,16 +56,16 @@
         <div id="motion" class="fields"></div>
       </section>
       <section>
-        <h2>Fichiers</h2>
-        <div class="actions"><button id="save">Exporter JSON</button><button id="load">Importer JSON</button></div>
+        <h2>Files</h2>
+        <div class="actions"><button id="save">Export JSON</button><button id="load">Import JSON</button></div>
         <input id="file" type="file" accept=".json,application/json" hidden>
-        <label class="video-rate">Cadence vidéo
+        <label class="video-rate">Video frame rate
           <select id="video-fps">
-            <option value="60">60 i/s</option>
-            <option value="30">30 i/s</option>
+            <option value="60">60 fps</option>
+            <option value="30">30 fps</option>
           </select>
         </label>
-        <button id="record" class="video">Exporter la séquence en vidéo</button>
+        <button id="record" class="video">Export sequence as video</button>
       </section>
     </aside>
 </div>

@@ -210,9 +210,9 @@ function drawKineticFraming(ink, settings, message, frame, strength) {
 }
 
 const motionGraphicEffects = {
-  obliqueCut: { label: 'Découpe oblique', draw: drawObliqueCut },
-  inkOutline: { label: 'Encre et contour', draw: drawInkOutline },
-  counterform: { label: 'Contreforme', draw: drawCounterform },
-  prismFold: { label: 'Prisme plié', draw: drawPrismFold },
-  kineticFraming: { label: 'Cadrage cinétique', draw: drawKineticFraming }
+  obliqueCut: { label: 'Diagonal cuts', draw: drawObliqueCut },
+  inkOutline: { label: 'Ink and outline', draw: drawInkOutline },
+  counterform: { label: 'Counterform', draw: drawCounterform },
+  prismFold: { label: 'Folded prism', draw: drawPrismFold },
+  kineticFraming: { label: 'Kinetic framing', draw: drawKineticFraming }
 };

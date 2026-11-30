@@ -42,6 +42,15 @@ const motionDesignLabels = Object.fromEntries(
   Object.entries(motionDesignEffects).map(([key, effect]) => [key, effect.label])
 );
 const effects = { ...standardEffects, ...motionDesignLabels };
+// Pictures have no glyphs or words, so only the effects that move the whole block apply.
+const imageEffects = Object.fromEntries([
+  ...Object.entries(standardEffects).filter(([key]) => key !== 'construction'),
+  ...Object.entries(motionDesignEffects).filter(([, effect]) => effect.image).map(([key, effect]) => [key, effect.label])
+]);
+const maxLoops = 50;
+const maxImages = 48;
+const maxItems = 96;
+const imageSource = /^data:image\/(png|jpeg|webp|gif|avif);base64,/;
 const constructionVariants = {
   editorial: 'Editorial poster',
   diagonal: 'Diagonal',
@@ -52,11 +61,13 @@ const constructionVariants = {
 };
 const fields = {
   size: ['Size (px)', 150, [12, 440, 1]],
+  imageSize: ['Image size (%)', 70, [5, 300, 1]],
   color: ['Text color', '#c9f785'],
   background: ['Background', '#000000'],
   entry: ['Entry', 'left', sides],
   exit: ['Exit', 'right', sides],
   effect: ['Effect', 'slide', effects],
+  imageEffect: ['Effect', 'slide', imageEffects],
   constructionVariant: ['Variant', 'editorial', constructionVariants],
   intensity: ['Intensity (%)', 100, [0, 100, 1]],
   direction: ['Center movement', 'right', { right: 'Rightward', left: 'Leftward', top: 'Upward', bottom: 'Downward', fixed: 'Still' }],
@@ -70,7 +81,8 @@ const fields = {
 const defaults = () => ({
   version: 1, lines: 'TXT MAPPER\nLIGHT IN MOTION\nYOUR TURN',
   font: 'Arial Black',
-  videoFps: 60,
+  mode: 'text', images: [], items: [],
+  videoFps: 60, videoLoops: 1,
   columns: defaultSlices, rows: defaultSlices,
   points: regularGrid(defaultSlices, defaultSlices),
   ...Object.fromEntries(Object.entries(fields).map(([key, [, value]]) => [key, value]))
@@ -86,6 +98,24 @@ function normalize(raw) {
   const config = defaults();
   config.lines = raw.lines;
   if (raw.videoFps === 30) config.videoFps = 30;
+  if (Number.isFinite(raw.videoLoops)) config.videoLoops = clamp(Math.round(raw.videoLoops), 1, maxLoops);
+  if (raw.mode === 'image' || raw.mode === 'mixed') config.mode = raw.mode;
+  if (Array.isArray(raw.items)) {
+    config.items = raw.items.flatMap(item => {
+      if (item?.type === 'text' && typeof item.text === 'string') return [{ type: 'text', text: item.text.slice(0, 500) }];
+      if (item?.type === 'image' && typeof item.src === 'string' && imageSource.test(item.src)) {
+        return [{ type: 'image', name: typeof item.name === 'string' && item.name ? item.name.slice(0, 80) : 'Image', src: item.src }];
+      }
+      return [];
+    }).slice(0, maxItems);
+  }
+  if (Array.isArray(raw.images)) {
+    // Only embedded bitmaps are accepted: a remote image would taint the canvas and block WebGL.
+    config.images = raw.images
+      .filter(entry => entry && typeof entry.src === 'string' && imageSource.test(entry.src))
+      .slice(0, maxImages)
+      .map(({ name, src }) => ({ name: typeof name === 'string' && name ? name.slice(0, 80) : 'Image', src }));
+  }
   if (Object.hasOwn(fonts, raw.font) || Object.hasOwn(googleFonts, raw.font)) config.font = raw.font;
   for (const [key, [, , options]] of Object.entries(fields)) {
     const value = raw[key];
@@ -122,12 +152,243 @@ let revision = 0;
 const status = message => { byId('status').textContent = message; };
 const parseLines = value => value.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean);
 const duration = settings => settings.enterTime + settings.centerTime + settings.exitTime;
+const itemName = settings => ({ image: 'Image', mixed: 'Item' })[settings.mode] || 'Text';
+let storageFull = false;
 function persist() {
   revision++;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem(storageKey, JSON.stringify(config)); } catch {}
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(config));
+      storageFull = false;
+    } catch {
+      // Embedded images can exceed the storage quota; keep the other settings.
+      try { localStorage.setItem(storageKey, JSON.stringify({ ...config, images: [] })); } catch {}
+      if (config.images.length && !storageFull) {
+        storageFull = true;
+        status('The images are too large for the browser to remember. Export JSON to keep them.');
+      }
+    }
   }, 150);
+}
+const pictureCache = new Map();
+let pictures = [];
+let mixed = [];
+let pictureRequest = 0;
+let picturesLoading = false;
+async function decodePicture(src) {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  if (!image.naturalWidth || !image.naturalHeight) throw new Error('Empty image');
+  return { image, width: image.naturalWidth, height: image.naturalHeight, tints: new Map() };
+}
+function tintedPicture(picture, color) {
+  let canvas = picture.tints.get(color);
+  if (!canvas) {
+    canvas = document.createElement('canvas');
+    canvas.width = picture.width;
+    canvas.height = picture.height;
+    const context = canvas.getContext('2d');
+    context.drawImage(picture.image, 0, 0, picture.width, picture.height);
+    context.globalCompositeOperation = 'multiply';
+    context.fillStyle = color;
+    context.fillRect(0, 0, picture.width, picture.height);
+    // Restore the transparency of the original picture.
+    context.globalCompositeOperation = 'destination-in';
+    context.drawImage(picture.image, 0, 0, picture.width, picture.height);
+    picture.tints.set(color, canvas);
+  }
+  return canvas;
+}
+const imageItems = () => config.items.filter(item => item.type === 'image');
+const fontSample = () => config.mode === 'mixed'
+  ? config.items.map(item => item.text || '').join('') : config.lines;
+const currentSequence = () => config.mode === 'image' ? pictures : config.mode === 'mixed' ? mixed : lines;
+function rebuildMixed() {
+  // Blank texts and pictures that are still loading are skipped, like blank lines in text mode.
+  mixed = config.items
+    .map(item => item.type === 'image' ? pictureCache.get(item.src) : item.text.trim())
+    .filter(Boolean);
+  revision++;
+}
+async function preparePictures() {
+  const request = ++pictureRequest;
+  const sources = [...new Set([...config.images, ...imageItems()].map(entry => entry.src))];
+  const failed = new Set();
+  picturesLoading = true;
+  await Promise.all(sources.map(async src => {
+    if (pictureCache.has(src)) return;
+    try { pictureCache.set(src, await decodePicture(src)); } catch { failed.add(src); }
+  }));
+  if (request !== pictureRequest) return;
+  if (failed.size) {
+    config.images = config.images.filter(entry => !failed.has(entry.src));
+    config.items = config.items.filter(item => !failed.has(item.src));
+    renderLists();
+    persist();
+    status('Some images could not be read and were removed.');
+  }
+  pictures = config.images.map(entry => pictureCache.get(entry.src));
+  rebuildMixed();
+  for (const src of pictureCache.keys()) {
+    if (!sources.includes(src)) pictureCache.delete(src);
+  }
+  picturesLoading = false;
+}
+function renderList(list, entries, commit) {
+  list.replaceChildren(...entries.map((entry, index) => {
+    const item = document.createElement('li');
+    const isText = entry.type === 'text';
+    const title = isText ? 'text ' + (index + 1) : entry.name;
+    const action = (symbol, label, target) => {
+      const button = document.createElement('button');
+      button.textContent = symbol;
+      button.title = label;
+      button.setAttribute('aria-label', label + ': ' + title);
+      button.disabled = target < -1 || target >= entries.length;
+      button.onclick = () => {
+        const next = entries.filter(other => other !== entry);
+        if (target >= 0) next.splice(target, 0, entry);
+        commit(next);
+        // Rebuilding the list drops focus; return it to the same action.
+        const row = list.children[target >= 0 ? target : Math.min(index, next.length - 1)];
+        const buttons = [...(row?.querySelectorAll('button:enabled') || [])];
+        (buttons.find(other => other.textContent === symbol) || buttons[0] ||
+          list.parentElement.querySelector('button')).focus();
+      };
+      return button;
+    };
+    if (isText) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = entry.text;
+      input.placeholder = 'Text';
+      input.spellcheck = false;
+      input.setAttribute('aria-label', 'Text ' + (index + 1));
+      input.oninput = () => {
+        entry.text = input.value;
+        elapsed = 0;
+        rebuildMixed();
+        prepareFont();
+        persist();
+      };
+      item.append(input);
+    } else {
+      const thumbnail = new Image();
+      thumbnail.src = entry.src;
+      thumbnail.alt = '';
+      const name = document.createElement('span');
+      name.textContent = entry.name;
+      name.title = entry.name;
+      item.append(thumbnail, name);
+    }
+    item.append(
+      action('↑', 'Move earlier', index ? index - 1 : -2),
+      action('↓', 'Move later', index + 1),
+      action('✕', 'Remove', -1));
+    return item;
+  }));
+}
+function renderLists() {
+  renderList(byId('image-list'), config.images, images => {
+    config.images = images;
+    sequenceChanged();
+  });
+  renderList(byId('item-list'), config.items, setItems);
+}
+function sequenceChanged() {
+  elapsed = 0;
+  renderLists();
+  rebuildMixed();
+  preparePictures();
+  persist();
+}
+function setItems(items) {
+  config.items = items;
+  sequenceChanged();
+}
+async function importPictures(files, mixedTarget) {
+  const added = [];
+  let failed = 0;
+  for (const file of files) {
+    const url = URL.createObjectURL(file);
+    try {
+      const original = await decodePicture(url);
+      // The pipeline renders at the projection size, so larger pictures only cost memory.
+      const scale = Math.min(1, width / original.width, height / original.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(original.width * scale));
+      canvas.height = Math.max(1, Math.round(original.height * scale));
+      const context = canvas.getContext('2d');
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(original.image, 0, 0, canvas.width, canvas.height);
+      const src = canvas.toDataURL('image/webp', .92);
+      pictureCache.set(src, { image: canvas, width: canvas.width, height: canvas.height, tints: new Map() });
+      added.push({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Image', src });
+    } catch {
+      failed++;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  const limit = mixedTarget ? maxItems : maxImages;
+  const room = Math.max(0, limit - (mixedTarget ? config.items : config.images).length);
+  if (added.length && room) {
+    if (mixedTarget) {
+      setItems([...config.items, ...added.slice(0, room).map(entry => ({ type: 'image', ...entry }))]);
+    } else {
+      config.images = [...config.images, ...added.slice(0, room)];
+      sequenceChanged();
+    }
+  }
+  const messages = [];
+  if (added.length > room) messages.push('A sequence holds up to ' + limit + (mixedTarget ? ' items.' : ' images.'));
+  if (failed) messages.push(failed + (failed > 1 ? ' files' : ' file') + ' could not be read as an image.');
+  status(messages.join(' '));
+}
+let importToMixed = false;
+function chooseImages(mixedTarget) {
+  importToMixed = mixedTarget;
+  byId('image-file').click();
+}
+byId('add-images').onclick = () => chooseImages(false);
+byId('add-item-images').onclick = () => chooseImages(true);
+byId('image-file').onchange = event => {
+  const files = [...event.target.files];
+  event.target.value = '';
+  if (files.length) importPictures(files, importToMixed);
+};
+byId('add-text').onclick = () => {
+  if (config.items.length >= maxItems) {
+    status('A sequence holds up to ' + maxItems + ' items.');
+    return;
+  }
+  setItems([...config.items, { type: 'text', text: '' }]);
+  byId('item-list').lastElementChild.querySelector('input').focus();
+};
+for (const mode of ['text', 'image', 'mixed']) {
+  byId('mode-' + mode).onclick = () => {
+    if (config.mode === mode) return;
+    config.mode = mode;
+    elapsed = 0;
+    if (mode === 'mixed' && !config.items.length) {
+      // Start from the existing content, alternating texts and images.
+      const texts = parseLines(config.lines).map(text => ({ type: 'text', text }));
+      const images = config.images.map(entry => ({ type: 'image', ...entry }));
+      const items = [];
+      for (let index = 0; index < Math.max(texts.length, images.length); index++) {
+        if (texts[index]) items.push(texts[index]);
+        if (images[index]) items.push(images[index]);
+      }
+      config.items = items.slice(0, maxItems);
+      renderLists();
+      rebuildMixed();
+    }
+    syncEffectControls();
+    prepareFont();
+    persist();
+  };
 }
 const fontSearch = byId('font-search');
 const fontSelect = byId('font');
@@ -201,7 +462,7 @@ async function prepareFont() {
   try {
     await loadFontSheet(family);
     if (request !== fontRequest) return;
-    const faces = await document.fonts.load(canvasFont(family, config.size), config.lines || 'A');
+    const faces = await document.fonts.load(canvasFont(family, config.size), fontSample() || 'A');
     if (!faces.length) throw new Error('Font unavailable');
     if (request === fontRequest) reportFont('');
   } catch {
@@ -227,12 +488,37 @@ function syncControls() {
   fontSearch.value = '';
   filterFonts();
   prepareFont();
+  renderLists();
+  rebuildMixed();
+  preparePictures();
   byId('columns').value = config.columns;
   byId('rows').value = config.rows;
   byId('video-fps').value = config.videoFps;
+  byId('video-loops').value = config.videoLoops;
 }
 function syncEffectControls() {
-  byId('constructionVariant').closest('label').hidden = config.effect !== 'construction';
+  const { mode } = config;
+  const mixedMode = mode === 'mixed';
+  const text = mode !== 'image';
+  const image = mode !== 'text';
+  const caption = (key, value) => { byId(key).closest('label').firstChild.textContent = value; };
+  const show = (key, visible) => { byId(key).closest('label').hidden = !visible; };
+  show('size', text);
+  show('imageSize', image);
+  show('effect', text);
+  show('imageEffect', image);
+  show('constructionVariant', text && config.effect === 'construction');
+  // On pictures the color only drives the neon glow.
+  show('color', text || config.imageEffect === 'neon');
+  caption('color', text ? fields.color[0] : 'Glow color');
+  // A mixed sequence shows both effect menus, so each one names its target.
+  caption('effect', mixedMode ? 'Text effect' : fields.effect[0]);
+  caption('imageEffect', mixedMode ? 'Image effect' : fields.imageEffect[0]);
+  byId('font-picker').hidden = !text;
+  for (const name of ['text', 'image', 'mixed']) {
+    byId(name + '-mode').hidden = mode !== name;
+    byId('mode-' + name).setAttribute('aria-pressed', String(mode === name));
+  }
 }
 function resampleGrid(columns, rows) {
   const oldColumns = config.columns;
@@ -268,7 +554,8 @@ for (const axis of ['columns', 'rows']) {
     persist();
   });
 }
-for (const [index, [key, [caption, , options]]] of Object.entries(fields).entries()) {
+const appearanceFields = ['size', 'imageSize', 'color', 'background'];
+for (const [key, [caption, , options]] of Object.entries(fields)) {
   const label = document.createElement('label');
   label.textContent = caption;
   const control = document.createElement(options && !Array.isArray(options) ? 'select' : 'input');
@@ -297,12 +584,12 @@ for (const [index, [key, [caption, , options]]] of Object.entries(fields).entrie
     } else {
       config[key] = control.value;
     }
-    if (key === 'effect') syncEffectControls();
+    if (key === 'effect' || key === 'imageEffect') syncEffectControls();
     persist();
   });
   control.addEventListener('change', () => { control.value = config[key]; });
   label.append(control);
-  byId(index < 3 ? 'appearance' : 'motion').append(label);
+  byId(appearanceFields.includes(key) ? 'appearance' : 'motion').append(label);
 }
 byId('lines').addEventListener('input', event => {
   config.lines = event.target.value;
@@ -317,6 +604,7 @@ const source = document.createElement('canvas');
 source.width = width;
 source.height = height;
 const ink = source.getContext('2d', { alpha: false });
+ink.imageSmoothingQuality = 'high';
 const guide = overlay.getContext('2d');
 const vectors = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1], fixed: [0, 0] };
 const oppositeSides = { left: 'right', right: 'left', top: 'bottom', bottom: 'top', fixed: 'left' };
@@ -560,9 +848,8 @@ function drawConstruction(settings, message, frame, strength) {
   }
 }
 function drawEffect(settings, message, frame) {
-  const { horizontal, vertical, visibility, phase, maxWidth, halfHeight } = frame;
+  const { horizontal, vertical, visibility, phase, maxWidth, halfHeight, fill } = frame;
   const strength = settings.intensity / 100;
-  const fill = (x = 0, y = 0) => ink.fillText(message, x, y, maxWidth);
   ink.fillStyle = settings.color;
   if (!strength) {
     fill();
@@ -643,10 +930,8 @@ function drawEffect(settings, message, frame) {
     case 'rgb': {
       const offset = settings.size * strength * (.012 + .1 * (1 - visibility)) * (.75 + .25 * Math.sin(phase * 12));
       ink.globalAlpha = .55 * strength * visibility;
-      ink.fillStyle = '#ff4399';
-      fill(offset, -offset / 4);
-      ink.fillStyle = '#27eaff';
-      fill(-offset, offset / 4);
+      fill(offset, -offset / 4, '#ff4399');
+      fill(-offset, offset / 4, '#27eaff');
       ink.fillStyle = settings.color;
       ink.globalAlpha = 1 - transition;
       break;
@@ -666,10 +951,31 @@ function paint(settings, sequence, time) {
   ink.font = canvasFont(settings.font, settings.size);
   ink.textAlign = 'center';
   ink.textBaseline = 'middle';
-  const maxWidth = width * .88;
-  const metrics = ink.measureText(message);
-  const halfWidth = Math.min(metrics.width, maxWidth) / 2;
-  const halfHeight = Math.max(settings.size, metrics.actualBoundingBoxAscent, metrics.actualBoundingBoxDescent);
+  let maxWidth = width * .88;
+  let halfWidth;
+  let halfHeight;
+  let fill;
+  let effectSettings = settings;
+  if (typeof message !== 'string') {
+    // At 100% the picture fits the frame; effects read `size` as their unit of movement.
+    const scale = Math.min(width / message.width, height / message.height) * settings.imageSize / 100;
+    const drawnWidth = message.width * scale;
+    const drawnHeight = message.height * scale;
+    halfWidth = drawnWidth / 2;
+    halfHeight = drawnHeight / 2;
+    maxWidth = Math.max(maxWidth, drawnWidth);
+    effectSettings = { ...settings, effect: settings.imageEffect, size: clamp(drawnHeight / 4, 12, 440) };
+    fill = (x = 0, y = 0, tint) => ink.drawImage(tint ? tintedPicture(message, tint) : message.image,
+      x - halfWidth, y - halfHeight, drawnWidth, drawnHeight);
+  } else {
+    const metrics = ink.measureText(message);
+    halfWidth = Math.min(metrics.width, maxWidth) / 2;
+    halfHeight = Math.max(settings.size, metrics.actualBoundingBoxAscent, metrics.actualBoundingBoxDescent);
+    fill = (x = 0, y = 0, tint) => {
+      if (tint) ink.fillStyle = tint;
+      ink.fillText(message, x, y, maxWidth);
+    };
+  }
   const margin = Math.hypot(halfWidth, halfHeight) + 48;
   const edge = side => {
     const [x, y] = vectors[side];
@@ -703,8 +1009,8 @@ function paint(settings, sequence, time) {
   ink.save();
   ink.translate(...center);
   const [horizontal, vertical] = vectors[effectSide];
-  drawEffect(settings, message, {
-    horizontal, vertical, visibility, phase, maxWidth, halfWidth, halfHeight, index, sequence, entering, exiting
+  drawEffect(effectSettings, message, {
+    horizontal, vertical, visibility, phase, maxWidth, halfWidth, halfHeight, index, sequence, entering, exiting, fill
   });
   ink.restore();
   return index;
@@ -944,6 +1250,13 @@ function togglePanel() {
   }
   keepPanelVisible();
 }
+function toggleToolbar(hidden = !studio.classList.contains('toolbar-hidden')) {
+  // Move focus out of the toolbar before it disappears so shortcuts keep working.
+  if (hidden && byId('toolbar').contains(document.activeElement)) byId('stage').focus();
+  studio.classList.toggle('toolbar-hidden', hidden);
+}
+// The toolbar holds its own button, so a double-click on the projection brings it back without a keyboard.
+byId('stage').addEventListener('dblclick', () => toggleToolbar(false));
 let overlayFocus;
 function toggleOverlays() {
   const active = document.activeElement;
@@ -975,6 +1288,7 @@ document.addEventListener('fullscreenchange', () => {
 byId('play').onclick = togglePlayback;
 byId('restart').onclick = () => { elapsed = 0; };
 byId('panel').onclick = togglePanel;
+byId('bar').onclick = () => toggleToolbar(true);
 byId('fullscreen').onclick = fullscreen;
 byId('grid').onclick = () => toggleGrid();
 byId('reset').onclick = () => {
@@ -987,9 +1301,11 @@ document.addEventListener('keydown', event => {
   if (event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
       event.target.closest?.('input, textarea, select')) return;
   const key = event.key.toLowerCase();
-  const actions = { g: () => toggleGrid(), h: togglePanel, o: toggleOverlays, f: fullscreen, ' ': togglePlayback };
+  const actions = {
+    g: () => toggleGrid(), h: togglePanel, t: () => toggleToolbar(), o: toggleOverlays, f: fullscreen, ' ': togglePlayback
+  };
   if (key === ' ' && event.target.closest?.('button')) return;
-  if ((key === 'g' || key === 'h') && studio.classList.contains('overlays-hidden')) return;
+  if ((key === 'g' || key === 'h' || key === 't') && studio.classList.contains('overlays-hidden')) return;
   if (Object.hasOwn(actions, key)) {
     event.preventDefault();
     actions[key]();
@@ -1037,6 +1353,13 @@ frameRateInput.onchange = () => {
   config.videoFps = Number(frameRateInput.value);
   persist();
 };
+const loopsInput = byId('video-loops');
+loopsInput.oninput = () => {
+  if (!Number.isFinite(loopsInput.valueAsNumber)) return;
+  config.videoLoops = clamp(Math.round(loopsInput.valueAsNumber), 1, maxLoops);
+  persist();
+};
+loopsInput.onchange = () => { loopsInput.value = config.videoLoops; };
 function finishExport() {
   recording = null;
   lastTime = -1;
@@ -1046,12 +1369,16 @@ function finishExport() {
 const yieldToBrowser = () => new Promise(resolve => setTimeout(resolve, 0));
 async function exportFixedRate(job, encoderConfig) {
   const { fps, settings, sequence } = job;
-  const frameCount = Math.max(1, Math.ceil(job.span * fps - 1e-7));
-  const muxer = createWebm({ width, height, fps, frameCount });
+  // Only the first loop is rendered and encoded; the other loops reuse its encoded frames.
+  const frameCount = Math.max(1, Math.ceil(job.loopSpan * fps - 1e-7));
+  const muxer = createWebm({ width, height, fps, frameCount: frameCount * job.loops });
+  const encoded = [];
   let failure;
   const encoder = new VideoEncoder({
     output(chunk) {
-      try { muxer.add(chunk); } catch (error) { failure = error; }
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      encoded.push({ type: chunk.type, data });
     },
     error(error) { failure = error; }
   });
@@ -1086,6 +1413,17 @@ async function exportFixedRate(job, encoderConfig) {
     }
     await encoder.flush();
     checkExport();
+    if (encoded.length !== frameCount) throw new Error('Some video frames could not be encoded.');
+    // Each loop starts on a key frame, so the copies decode without the previous loop.
+    for (let loop = 0; loop < job.loops; loop++) {
+      for (const [index, { type, data }] of encoded.entries()) {
+        muxer.add({
+          type, byteLength: data.byteLength,
+          timestamp: Math.round((loop * frameCount + index) * 1e6 / fps),
+          copyTo(target) { target.set(data); }
+        });
+      }
+    }
     download(muxer.finish(), 'txtmapper.webm');
     status('Video exported at ' + fps + ' fps.');
   } finally {
@@ -1098,18 +1436,26 @@ recordButton.onclick = async () => {
     status('Video export is unavailable in this browser.');
     return;
   }
-  if (!lines.length) {
-    status('Add at least one line of text before exporting.');
+  const { mode } = config;
+  if (mode !== 'text' && picturesLoading) {
+    status('Please wait for the images to load.');
     return;
   }
-  if (fontLoading) {
+  if (!currentSequence().length) {
+    status('Add at least one ' + ({ image: 'image', mixed: 'text or image' }[mode] || 'line of text') + ' before exporting.');
+    return;
+  }
+  if (mode !== 'image' && fontLoading) {
     status('Please wait for the font to load.');
     return;
   }
   const settings = structuredClone(config);
-  const sequence = [...lines];
+  const sequence = [...currentSequence()];
   const job = {
-    settings, sequence, span: duration(settings) * sequence.length, fps: settings.videoFps,
+    settings, sequence, fps: settings.videoFps, loops: settings.videoLoops,
+    loopSpan: duration(settings) * sequence.length,
+    // The real-time fallback cannot copy frames, so it plays every loop.
+    span: duration(settings) * sequence.length * settings.videoLoops,
     time: 0, currentIndex: -1, failed: false
   };
   recording = job;
@@ -1189,7 +1535,8 @@ document.addEventListener('visibilitychange', () => {
 function renderFrame(settings, sequence, time) {
   const index = paint(settings, sequence, time);
   render(settings);
-  const label = index < 0 ? 'No text' : 'Text ' + (index + 1) + ' / ' + sequence.length;
+  const name = itemName(settings);
+  const label = index < 0 ? 'No ' + name.toLowerCase() : name + ' ' + (index + 1) + ' / ' + sequence.length;
   if (byId('position').textContent !== label) byId('position').textContent = label;
   return index;
 }
@@ -1207,7 +1554,7 @@ function recordLiveFrame(job, now) {
   const index = renderFrame(job.settings, job.sequence, time);
   if (index !== job.currentIndex) {
     job.currentIndex = index;
-    status('Real-time export · Text ' + (index + 1) + ' / ' + job.sequence.length);
+    status('Real-time export · ' + itemName(job.settings) + ' ' + (index + 1) + ' / ' + job.sequence.length);
   }
 }
 let lastTime = -1;
@@ -1220,7 +1567,7 @@ function frame(now) {
     } else {
       if (playing && previousTime !== undefined) elapsed += clamp((now - previousTime) / 1000, 0, .1);
       if (elapsed !== lastTime || revision !== lastRevision) {
-        renderFrame(config, lines, elapsed);
+        renderFrame(config, currentSequence(), elapsed);
         lastTime = elapsed;
         lastRevision = revision;
       }

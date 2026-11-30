@@ -18,7 +18,7 @@ function drawObliqueCut(ink, settings, message, frame, strength) {
   const span = bounds.x + Math.abs(skew);
 
   if (visibility >= .997) {
-    ink.fillText(message, 0, 0, maxWidth);
+    frame.fill();
   } else {
     for (let slice = 0; slice < count; slice++) {
       const order = frame.exiting ? count - 1 - slice : slice;
@@ -39,11 +39,12 @@ function drawObliqueCut(ink, settings, message, frame, strength) {
       ink.closePath();
       ink.clip();
       ink.globalAlpha = .2 + .8 * arrive;
-      ink.fillText(message, 0, 0, maxWidth);
+      frame.fill();
       ink.restore();
     }
   }
-  if (visibility > .8) {
+  // The accent marks frame type; they would cut across a picture.
+  if (visibility > .8 && typeof message === 'string') {
     const length = Math.min(bounds.x * .6, settings.size * .7);
     ink.globalAlpha = .62 * strength * easing.smooth((visibility - .8) * 5);
     ink.lineWidth = Math.max(1, settings.size * .019);
@@ -167,7 +168,7 @@ function drawPrismFold(ink, settings, message, frame, strength) {
     ink.rect(-clipOverlap, -bounds.y, bandWidth + 2 * clipOverlap, 2 * bounds.y);
     ink.clip();
     ink.globalAlpha = 1 - face.deformation * (face.facing > 0 ? .1 : .46);
-    ink.fillText(message, -sourceLeft, 0, maxWidth);
+    frame.fill(-sourceLeft);
     ink.restore();
     x += bandWidth * face.scale;
   }
@@ -210,9 +211,10 @@ function drawKineticFraming(ink, settings, message, frame, strength) {
 }
 
 const motionGraphicEffects = {
-  obliqueCut: { label: 'Diagonal cuts', draw: drawObliqueCut },
+  // `image: true` marks effects that draw only through frame.fill and so work on pictures.
+  obliqueCut: { label: 'Diagonal cuts', draw: drawObliqueCut, image: true },
   inkOutline: { label: 'Ink and outline', draw: drawInkOutline },
   counterform: { label: 'Counterform', draw: drawCounterform },
-  prismFold: { label: 'Folded prism', draw: drawPrismFold },
+  prismFold: { label: 'Folded prism', draw: drawPrismFold, image: true },
   kineticFraming: { label: 'Kinetic framing', draw: drawKineticFraming }
 };

@@ -21,6 +21,7 @@ body { margin: 0; overflow: hidden; }
 }
 #toolbar { left: 1rem; bottom: 1rem; max-width: calc(100% - 2rem); padding: .65rem; }
 #studio.overlays-hidden :is(#toolbar, #controls, #overlay) { display: none; }
+#studio.toolbar-hidden #toolbar { display: none; }
 #studio:fullscreen.controls-hidden #toolbar:not(:hover):not(:focus-within) { opacity: 0; }
 @media (hover: hover) {
   #studio:fullscreen.controls-hidden:has(#overlay:not([hidden])) #toolbar:not(:focus-within) {
@@ -57,8 +58,18 @@ canvas { width: 100%; height: 100%; display: block; }
 aside section { padding: 1rem; }
 aside section + section { border-top: 1px solid var(--border); }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
-#motion label:has(:is(#effect, #constructionVariant)) { grid-column: 1 / -1; }
+#motion label:has(:is(#effect, #imageEffect, #constructionVariant)) { grid-column: 1 / -1; }
 .font-picker { display: grid; gap: .6rem; margin-bottom: .65rem; }
+.mode { margin-bottom: .8rem; }
+:is(.mode, .split) button { flex: 1; }
+.sequence { margin-bottom: .65rem; }
+.sequence ul { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .4rem; }
+.sequence ul:empty { display: none; }
+.sequence li { min-width: 0; display: flex; align-items: center; gap: .4rem; }
+.sequence li img { flex: none; width: 44px; height: 44px; object-fit: contain; background: #000; border: 1px solid var(--border); border-radius: .45rem; }
+.sequence li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; }
+.sequence li input { flex: 1; min-width: 0; margin: 0; }
+.sequence li button { flex: none; width: 2.25rem; padding: 0; }
 .grid-actions { margin-top: .7rem; }
 label { display: block; font-size: .875rem; color: var(--muted); }
 input, select, button, textarea { font: inherit; border: 1px solid var(--border); border-radius: .45rem; color: inherit; background: #232437; min-height: 44px; }

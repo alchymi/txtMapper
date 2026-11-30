@@ -23,6 +23,7 @@
       <button id="play">Pause</button>
       <button id="restart">Restart</button>
       <button id="panel" aria-controls="controls" aria-expanded="true">Hide settings</button>
+      <button id="bar" title="Press T or double-click the projection to show the toolbar again">Hide toolbar</button>
       <button id="fullscreen" class="primary">Full screen</button>
     </div>
     <p id="status" role="status"></p>
@@ -38,13 +39,29 @@
           <label>Rows<input id="rows" type="number" step="1"></label>
         </div>
         <div class="actions grid-actions"><button id="grid" aria-pressed="false">Edit grid</button><button id="reset">Reset</button></div>
-        <p class="hint">Drag grid points to align the projection. Press G to toggle the grid, H for settings, or O for all overlays.</p>
+        <p class="hint">Drag grid points to align the projection. Press G to toggle the grid, H for settings, T for the toolbar, or O for all overlays.</p>
       </section>
       <section>
-        <h2>Text</h2>
-        <label for="lines">One phrase per line</label>
-        <textarea id="lines" rows="4" spellcheck="false"></textarea>
-        <div class="font-picker">
+        <h2>Content</h2>
+        <div class="actions mode" role="group" aria-label="Content mode">
+          <button id="mode-text" aria-pressed="true">Text</button><button id="mode-image" aria-pressed="false">Image</button><button id="mode-mixed" aria-pressed="false">Mixed</button>
+        </div>
+        <div id="text-mode">
+          <label for="lines">One phrase per line</label>
+          <textarea id="lines" rows="4" spellcheck="false"></textarea>
+        </div>
+        <div id="image-mode" class="sequence" hidden>
+          <div class="actions split"><button id="add-images">Add images</button></div>
+          <ul id="image-list" aria-label="Image sequence"></ul>
+          <p class="hint">Images play in this order, one after another. Transparent areas show the background.</p>
+        </div>
+        <div id="mixed-mode" class="sequence" hidden>
+          <div class="actions split"><button id="add-text">Add text</button><button id="add-item-images">Add images</button></div>
+          <ul id="item-list" aria-label="Text and image sequence"></ul>
+          <p class="hint">Texts and images play in this order, one after another.</p>
+        </div>
+        <input id="image-file" type="file" accept="image/*" multiple hidden>
+        <div id="font-picker" class="font-picker">
           <label>Find a font<input id="font-search" type="search" placeholder="e.g. Jakarta" autocomplete="off"></label>
           <label>Font<select id="font"></select></label>
           <p id="font-status" class="hint" role="status" hidden></p>
@@ -59,12 +76,15 @@
         <h2>Files</h2>
         <div class="actions"><button id="save">Export JSON</button><button id="load">Import JSON</button></div>
         <input id="file" type="file" accept=".json,application/json" hidden>
-        <label class="video-rate">Video frame rate
-          <select id="video-fps">
-            <option value="60">60 fps</option>
-            <option value="30">30 fps</option>
-          </select>
-        </label>
+        <div class="fields video-rate">
+          <label>Video frame rate
+            <select id="video-fps">
+              <option value="60">60 fps</option>
+              <option value="30">30 fps</option>
+            </select>
+          </label>
+          <label>Loops<input id="video-loops" type="number" min="1" max="50" step="1" title="Number of times the sequence repeats in the exported video"></label>
+        </div>
         <button id="record" class="video">Export sequence as video</button>
       </section>
     </aside>
